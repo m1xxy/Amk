@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abdul Moiz Khokhar</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans:['Inter', 'sans-serif'],
+                        akira:['Syncopate', 'sans-serif']
+                    },
+                    colors: {
+                        blackbg: '#050505',
+                        silver: { light: '#ffffff', DEFAULT: '#d1d1d1', dark: '#888888' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- GSAP & Three.js & GLTF Loader -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+    <style>
+        body {
+            background-color: #050505;
+            color: #ffffff;
+            overflow-x: hidden;
+            margin: 0; padding: 0;
+            cursor: none; 
+        }
+
+        /* MacOS Ambient Background Blurs */
+        .mac-ambient {
+            position: fixed; border-radius: 50%; filter: blur(100px);
+            z-index: -1; pointer-events: none; opacity: 0.4;
+            animation: floatOrb 20s infinite alternate ease-in-out;
+        }
+        .orb-1 { top: -10%; left: -10%; width: 40vw; height: 40vw; background: #333333; }
+        .orb-2 { bottom: -20%; right: -10%; width: 50vw; height: 50vw; background: #1a1a1a; animation-delay: -5s; }
+        .orb-3 { top: 30%; left: 30%; width: 30vw; height: 30vw; background: #222222; animation-delay: -10s; }
+
+        @keyframes floatOrb {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(5vw, 5vh) scale(1.1); }
+            100% { transform: translate(-5vw, 10vh) scale(0.9); }
+        }
+
+        /* 3D Glowing Cursor */
+        @media (pointer: fine) {
+            #custom-cursor {
+                position: fixed; top: 0; left: 0; width: 8px; height: 8px;
+                background: #ffffff; border-radius: 50%; pointer-events: none;
+                z-index: 10000; transform: translate(-50%, -50%);
+                box-shadow: 0 0 20px 8px rgba(255, 255, 255, 0.9);
+                transition: width 0.3s ease, height 0.3s ease, background-color 0.3s ease, border 0.3s ease, box-shadow 0.3s ease;
+                mix-blend-mode: difference;
+            }
+            #cursor-trail {
+                position: fixed; top: 0; left: 0; width: 40px; height: 40px;
+                border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 50%;
+                pointer-events: none; z-index: 9999; transform: translate(-50%, -50%);
+                transition: top 0.15s ease-out, left 0.15s ease-out, width 0.3s, height 0.3s, border-color 0.3s;
+                box-shadow: 0 0 15px rgba(255, 255, 255, 0.1);
+            }
+            .hovering #custom-cursor { 
+                width: 60px; height: 60px; background: rgba(255, 255, 255, 0.05); 
+                border: 2px solid rgba(255,255,255,0.8); 
+                box-shadow: 0 0 30px 10px rgba(255, 255, 255, 0.4), inset 0 0 15px rgba(255, 255, 255, 0.4);
+            }
+            .hovering #cursor-trail { width: 80px; height: 80px; border-color: transparent; }
+            a, button, input, .card-3d, .interactive { cursor: none !important; }
+        }
+        @media (pointer: coarse) {
+            #custom-cursor, #cursor-trail { display: none !important; }
+            body, a, button, input, .card-3d { cursor: auto !important; }
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #000000; }
+        ::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #b0b0b0; }
+
+        /* STRICT iOS ARABIC FONT OVERRIDE */
+        .ios-arabic-font {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, ".SFArabic-Regular", "SF Pro Arabic", "SF Arabic", "Helvetica Neue", Helvetica, Arial, sans-serif !important;
+            font-weight: 600; letter-spacing: normal !important;
+            -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+        }
+
+        /* 3D Product Showcase Container */
+        .mac-glass-container {
+            background: rgba(25, 25, 25, 0.4); backdrop-filter: blur(40px) saturate(150%);
+            -webkit-backdrop-filter: blur(40px) saturate(150%);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 30px 60px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.1);
+            border-radius: 2rem; position: relative; overflow: hidden; cursor: grab;
+        }
+        .mac-glass-container:active { cursor: grabbing; }
+        #three-canvas { width: 100%; height: 100%; outline: none; }
+        #loading-text {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-family: 'Syncopate', sans-serif; color: #ffffff; font-size: 1.2rem;
+            letter-spacing: 0.2em; animation: pulse 1s infinite; z-index: 5; text-align: center;
+        }
+        @keyframes pulse { 0% {opacity: 0.5;} 50% {opacity: 1;} 100% {opacity: 0.5;} }
+
+        /* 3D Silver Card */
+        .perspective-container { perspective: 2000px; transform-style: preserve-3d; }
+        .card-3d {
+            transform-style: preserve-3d; position: relative; will-change: transform;
+            box-shadow: 0 30px 60px -10px rgba(0, 0, 0, 0.9), 0 0 30px rgba(255,255,255,0.2);
+            border-radius: 1.2rem; cursor: grab;
+        }
+        .card-3d:active { cursor: grabbing; }
+        .card-face {
+            backface-visibility: hidden; -webkit-backface-visibility: hidden;
+            border-radius: 1.2rem; position: absolute; inset: 0; overflow: hidden;
+            background: linear-gradient(135deg, #ffffff 0%, #d4d4d4 25%, #f0f0f0 50%, #999999 75%, #ffffff 100%);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+        }
+        .card-back { transform: rotateY(180deg); }
+        .metal-grain {
+            position: absolute; inset: 0; opacity: 0.25; mix-blend-mode: multiply; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+        .glare {
+            position: absolute; inset: -100%; pointer-events: none; mix-blend-mode: screen; transform: translateX(0%);
+            background: linear-gradient(115deg, transparent 0%, rgba(255,255,255,0.1) 40%, rgba(255,255,255,0.8) 50%, rgba(255,255,255,0.1) 60%, transparent 100%);
+        }
+        .black-ink-text {
+            color: #111; text-shadow: 1px 1px 0px rgba(255,255,255,0.6); -webkit-background-clip: text;
+        }
+
+        /* ------------------------------------
+           Vertical Footer Links & Silver Shine Logos
+           ------------------------------------ */
+        .vertical-link {
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .vertical-link:hover {
+            background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-5px) scale(1.02); 
+            box-shadow: 0 15px 30px rgba(0,0,0,0.8), 0 0 20px rgba(255,255,255,0.15);
+        }
+
+        /* Solid Silver Icon Box */
+        .silver-icon-box {
+            background: linear-gradient(135deg, #f0f0f0 0%, #b0b0b0 25%, #ffffff 50%, #999999 75%, #cccccc 100%);
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.3), 0 0 15px rgba(255,255,255,0.1);
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease;
+        }
+        
+        /* The Metallic Light Shine Sweep */
+        .silver-icon-box::after, .silver-text-shine::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -150%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.9), transparent);
+            transform: skewX(-25deg);
+            transition: left 0s;
+            pointer-events: none;
+        }
+
+        /* Hover animations: Pop Up & Shine */
+        .vertical-link:hover .silver-icon-box {
+            transform: scale(1.2) rotate(-5deg); /* The 3D Pop Up */
+            box-shadow: 0 10px 20px rgba(0,0,0,0.6), 0 0 25px rgba(255,255,255,0.8);
+        }
+        .vertical-link:hover .silver-icon-box::after, .silver-text-shine:hover::after {
+            left: 150%;
+            transition: left 0.6s ease-in-out; /* The light sweeping across */
+        }
+        
+        /* Text Shine Specifics */
+        .silver-text-shine {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            background: linear-gradient(to right, #b0b0b0 0%, #ffffff 50%, #b0b0b0 100%);
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- MacOS Ambient Orbs -->
+    <div class="mac-ambient orb-1"></div>
+    <div class="mac-ambient orb-2"></div>
+    <div class="mac-ambient orb-3"></div>
+
+    <!-- Glowing Cursor -->
+    <div id="custom-cursor"></div>
+    <div id="cursor-trail"></div>
+
+    <main class="pt-24 pb-20 px-4 md:px-8 max-w-7xl mx-auto flex flex-col items-center relative z-10">
+        
+        <!-- Header Logo (Shiny) -->
+        <header class="w-full flex justify-center md:justify-start mb-12">
+            <span class="font-akira font-bold text-2xl tracking-widest silver-text-shine interactive cursor-pointer p-2">AMK</span>
+        </header>
+
+        <!-- Hero Title -->
+        <div class="text-center mb-12 w-full gsap-fade">
+            <h1 class="font-akira text-4xl md:text-5xl lg:text-6xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white via-silver to-silver-dark drop-shadow-[0_0_25px_rgba(255,255,255,0.3)] mb-4">
+                ABDUL MOIZ KHOKHAR
+            </h1>
+        </div>
+
+        <!-- 3D Custom Model Showcase Section (Zoom Enabled) -->
+        <div class="w-full max-w-5xl h-[55vh] md:h-[650px] mac-glass-container mb-24 gsap-fade interactive">
+            <div class="absolute top-6 left-8 z-10 pointer-events-none">
+                <h3 class="font-akira text-2xl text-white drop-shadow-lg">AK-47</h3>
+                <!-- Strict iOS Arabic Font -->
+                <p class="ios-arabic-font text-silver-light text-lg mt-1 drop-shadow-md">کلاشنیکوف</p>
+            </div>
+            <div class="absolute bottom-6 right-8 z-10 pointer-events-none text-silver-light text-xs tracking-[0.2em] uppercase animate-pulse">
+                Scroll to Zoom • Drag to Inspect
+            </div>
+            
+            <div id="loading-text">LOADING 3D MODEL...</div>
+            
+            <!-- ThreeJS Canvas -->
+            <div id="three-canvas"></div>
+        </div>
+
+        <!-- Silver Card Section (Above Footer) -->
+        <div class="perspective-container w-full max-w-[420px] mb-24 gsap-fade interactive">
+            <div id="silver-card" class="card-3d w-full aspect-[1.58/1] mx-auto">
+                <!-- Front Face -->
+                <div class="card-face card-front p-6 md:p-8 flex flex-col justify-between">
+                    <div class="metal-grain"></div>
+                    <div class="glare" id="glare-front"></div>
+                    <div class="flex justify-between items-start w-full z-10 relative">
+                        <div class="w-12 h-[38px] rounded-md bg-gradient-to-br from-gray-200 to-gray-400 border border-gray-500 shadow-[inset_0_1px_2px_rgba(255,255,255,1),0_1px_2px_rgba(0,0,0,0.3)] relative overflow-hidden flex flex-col justify-evenly px-1">
+                            <div class="w-full h-[1px] bg-gray-700/50"></div>
+                            <div class="w-full h-[1px] bg-gray-700/50"></div>
+                            <div class="w-full h-[1px] bg-gray-700/50"></div>
+                            <div class="absolute inset-0 flex justify-center items-center">
+                                <div class="w-[1px] h-full bg-gray-700/50"></div>
+                                <div class="w-[60%] h-[60%] border border-gray-700/40 rounded-full absolute"></div>
+                            </div>
+                        </div>
+                        <svg class="h-8 w-8 text-black/80 drop-shadow-[0_1px_1px_rgba(255,255,255,0.8)]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/></svg>
+                    </div>
+                    <div class="z-10 w-full text-center mt-auto mb-4 relative">
+                        <h2 class="font-akira text-[6vw] md:text-3xl tracking-[0.3em] black-ink-text leading-tight uppercase ml-2">AMK.</h2>
+                    </div>
+                    <div class="z-10 flex justify-between items-center w-full text-[0.6rem] md:text-xs text-black/60 font-bold uppercase tracking-widest">
+                        <span>Exclusive</span><span>00 / 00</span>
+                    </div>
+                </div>
+
+                <!-- Back Face -->
+                <div class="card-face card-back p-0 flex flex-col relative">
+                    <div class="metal-grain"></div>
+                    <div class="glare" id="glare-back"></div>
+                    <div class="w-full h-12 md:h-14 bg-black/90 mt-6 shadow-[0_2px_6px_rgba(0,0,0,0.6)] z-10 relative"></div>
+                    <div class="w-full h-2 bg-gradient-to-r from-gray-200 via-white to-gray-200 opacity-60 mix-blend-overlay z-10"></div>
+
+                    <!-- Back Pashto Text in STRICT iOS ARABIC FONT -->
+                    <div class="z-20 mt-8 text-center px-6 relative flex-1 flex flex-col justify-center">
+                        <p lang="ps" dir="rtl" class="ios-arabic-font text-2xl md:text-4xl text-black/90 leading-relaxed drop-shadow-[0_1px_1px_rgba(255,255,255,0.8)]">
+                            ټوپک زما قانون دي
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="text-center text-xs mt-6 text-silver-dark uppercase tracking-widest animate-pulse select-none pointer-events-none">
+                Drag to flip card
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Vertical Footer Links Section -->
+    <footer class="w-full bg-[#050505]/80 backdrop-blur-xl border-t border-white/10 pt-16 pb-12 px-4 relative z-20">
+        <div class="max-w-2xl mx-auto flex flex-col gap-4">
+            
+            <h3 class="text-center text-silver-dark text-xs uppercase tracking-[0.3em] mb-6 font-bold drop-shadow-[0_0_10px_rgba(255,255,255,0.2)]">Connect</h3>
+
+            <!-- Instagram -->
+            <a href="https://www.instagram.com/kalshniiikov?igsh=cHIzN2ZqbjlyMm03" target="_blank" class="vertical-link interactive flex items-center justify-between p-4 md:p-5 rounded-2xl group">
+                <div class="flex items-center gap-5">
+                    <!-- SILVER METALLIC LOGO WITH SHINE -->
+                    <div class="w-14 h-14 rounded-full silver-icon-box flex items-center justify-center z-10">
+                        <svg class="w-7 h-7 text-blackbg drop-shadow-sm" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/>
+                        </svg>
+                    </div>
+                    <div class="flex flex-col items-start">
+                        <span class="font-bold text-lg text-white tracking-wide">Instagram</span>
+                        <span class="text-silver-dark font-medium text-sm mt-0.5 group-hover:text-silver transition-colors">@kalshniiikov</span>
+                    </div>
+                </div>
+                <svg class="w-6 h-6 text-silver-dark group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </a>
+
+            <!-- Spotify -->
+            <a href="https://open.spotify.com/user/31caev7le6l7brocliphbb425glq?si=ZNTfbfhJTHiUyaWKVzxhtg" target="_blank" class="vertical-link interactive flex items-center justify-between p-4 md:p-5 rounded-2xl group">
+                <div class="flex items-center gap-5">
+                    <!-- SILVER METALLIC LOGO WITH SHINE -->
+                    <div class="w-14 h-14 rounded-full silver-icon-box flex items-center justify-center z-10">
+                        <svg class="w-7 h-7 text-blackbg drop-shadow-sm" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.54.659.301 1.02zm1.44-3.3c-.301.42-.84.54-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.6.18-1.2.72-1.381 4.26-1.261 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.239.54-.959.72-1.559.3z"/>
+                        </svg>
+                    </div>
+                    <div class="flex flex-col items-start">
+                        <span class="font-bold text-lg text-white tracking-wide">Spotify</span>
+                        <span class="text-silver-dark font-medium text-sm mt-0.5 group-hover:text-silver transition-colors">Abdul Moiz Khokhar</span>
+                    </div>
+                </div>
+                <svg class="w-6 h-6 text-silver-dark group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </a>
+
+            <!-- Telegram -->
+            <a href="https://t.me/ManwNarcissism" target="_blank" class="vertical-link interactive flex items-center justify-between p-4 md:p-5 rounded-2xl group">
+                <div class="flex items-center gap-5">
+                    <!-- SILVER METALLIC LOGO WITH SHINE -->
+                    <div class="w-14 h-14 rounded-full silver-icon-box flex items-center justify-center z-10">
+                        <svg class="w-7 h-7 text-blackbg drop-shadow-sm" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M11.944 0A12 12 0 000 12a12 12 0 0012 12 12 12 0 0012-12A12 12 0 0012 0a12 12 0 00-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 01.171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.888-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+                        </svg>
+                    </div>
+                    <div class="flex flex-col items-start">
+                        <span class="font-bold text-lg text-white tracking-wide">Telegram</span>
+                        <span class="text-silver-dark font-medium text-sm mt-0.5 group-hover:text-silver transition-colors">@ManwNarcissism</span>
+                    </div>
+                </div>
+                <svg class="w-6 h-6 text-silver-dark group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </a>
+        </div>
+        
+        <div class="mt-16 text-center text-silver-dark text-xs tracking-widest">
+            &copy; 2026 ABDUL MOIZ KHOKHAR. ALL RIGHTS RESERVED.
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script>
+        // Intro Animations
+        document.addEventListener("DOMContentLoaded", () => {
+            gsap.from(".gsap-fade", { y: 40, opacity: 0, duration: 1.2, stagger: 0.2, ease: "power3.out" });
+        });
+
+        // --------------------------------------------------------
+        // 3D Custom Glowing Cursor
+        // --------------------------------------------------------
+        const cursor = document.getElementById('custom-cursor');
+        const cursorTrail = document.getElementById('cursor-trail');
+        const interactives = document.querySelectorAll('.interactive, a, button');
+
+        if(window.matchMedia("(pointer: fine)").matches) {
+            let mouseX = 0, mouseY = 0;
+            let trailX = 0, trailY = 0;
+            
+            window.addEventListener('mousemove', (e) => {
+                mouseX = e.clientX; mouseY = e.clientY;
+                cursor.style.left = `${mouseX}px`; cursor.style.top = `${mouseY}px`;
+            });
+
+            function animTrail() {
+                trailX += (mouseX - trailX) * 0.15;
+                trailY += (mouseY - trailY) * 0.15;
+                cursorTrail.style.left = `${trailX}px`;
+                cursorTrail.style.top = `${trailY}px`;
+                requestAnimationFrame(animTrail);
+            }
+            animTrail();
+
+            interactives.forEach(el => {
+                el.addEventListener('mouseenter', () => document.body.classList.add('hovering'));
+                el.addEventListener('mouseleave', () => document.body.classList.remove('hovering'));
+            });
+        }
+
+        // --------------------------------------------------------
+        // 3D Silver Card Drag Physics
+        // --------------------------------------------------------
+        const card3D = document.getElementById('silver-card');
+        const glareFront = document.getElementById('glare-front');
+        const glareBack = document.getElementById('glare-back');
+        
+        let isDraggingCard = false;
+        let cardStartX = 0, cardStartY = 0;
+        let targetRotX = 0, targetRotY = 0, lastTargetRotY = 0;
+        let currentRotX = 0, currentRotY = 0;
+        
+        const startCardDrag = (e) => {
+            isDraggingCard = true;
+            cardStartX = e.type.includes('mouse') ? e.pageX : e.touches[0].pageX;
+            cardStartY = e.type.includes('mouse') ? e.pageY : e.touches[0].pageY;
+            lastTargetRotY = targetRotY;
+        };
+
+        const dragCard = (e) => {
+            if (!isDraggingCard) return;
+            const x = e.type.includes('mouse') ? e.pageX : e.touches[0].pageX;
+            const y = e.type.includes('mouse') ? e.pageY : e.touches[0].pageY;
+            targetRotY = lastTargetRotY + ((x - cardStartX) * 0.6);
+            targetRotX = -((y - cardStartY) * 0.1); 
+        };
+
+        const stopCardDrag = () => {
+            if (!isDraggingCard) return;
+            isDraggingCard = false;
+            targetRotY = Math.round(targetRotY / 180) * 180;
+            targetRotX = 0; 
+        };
+
+        const handleCardMouseMove = (e) => {
+            if (isDraggingCard) return;
+            const rect = card3D.getBoundingClientRect();
+            const mouseX = e.clientX - (rect.left + rect.width / 2);
+            const mouseY = e.clientY - (rect.top + rect.height / 2);
+            targetRotX = -(mouseY / rect.height) * 15; 
+            targetRotY = (Math.round(targetRotY / 180) * 180) + (mouseX / rect.width) * 15; 
+        };
+        
+        const handleCardMouseLeave = () => {
+            if (!isDraggingCard) {
+                targetRotX = 0;
+                targetRotY = Math.round(targetRotY / 180) * 180;
+            }
+        };
+
+        card3D.addEventListener('mousedown', startCardDrag);
+        window.addEventListener('mousemove', dragCard);
+        window.addEventListener('mouseup', stopCardDrag);
+        card3D.addEventListener('mousemove', handleCardMouseMove);
+        card3D.addEventListener('mouseleave', handleCardMouseLeave);
+        card3D.addEventListener('touchstart', startCardDrag, { passive: true });
+        window.addEventListener('touchmove', dragCard, { passive: true });
+        window.addEventListener('touchend', stopCardDrag);
+
+        function updateCardPhysics() {
+            currentRotX += (targetRotX - currentRotX) * 0.08;
+            currentRotY += (targetRotY - currentRotY) * 0.08;
+            card3D.style.transform = `rotateX(${currentRotX}deg) rotateY(${currentRotY}deg)`;
+            
+            const glarePos = (currentRotY % 360) / 2; 
+            const glareTilt = currentRotX * 2;
+            glareFront.style.transform = `translateX(${glarePos + glareTilt}%)`;
+            glareBack.style.transform = `translateX(${-glarePos + glareTilt}%)`;
+            requestAnimationFrame(updateCardPhysics);
+        }
+        updateCardPhysics();
+
+        // --------------------------------------------------------
+        // GLTF Loader & Auto-Scaling Engine for custom 3D Model
+        // --------------------------------------------------------
+        function initThreeJS() {
+            const container = document.getElementById('three-canvas');
+            const scene = new THREE.Scene();
+            
+            const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(0, 0, 8); 
+
+            const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Orbit controls (ZOOM IS NOW TRUE)
+            const orbit = new THREE.OrbitControls(camera, renderer.domElement);
+            orbit.enableDamping = true;
+            orbit.dampingFactor = 0.05;
+            orbit.enableZoom = true;  // <--- ZOOM ENABLED HERE
+            orbit.minDistance = 3;    // Prevent zooming inside the gun
+            orbit.maxDistance = 15;   // Prevent zooming too far out
+
+            // Premium Studio Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+            scene.add(ambientLight);
+            
+            const mainLight = new THREE.DirectionalLight(0xffffff, 2);
+            mainLight.position.set(5, 10, 7);
+            scene.add(mainLight);
+
+            let model;
+            const loader = new THREE.GLTFLoader();
+            
+            loader.load(
+                'ak47.glb', 
+                function (gltf) {
+                    document.getElementById('loading-text').style.display = 'none';
+                    model = gltf.scene;
+                    
+                    // AUTO-SCALING ALGORITHM (Makes the model massive and fills the box)
+                    const box = new THREE.Box3().setFromObject(model);
+                    const size = box.getSize(new THREE.Vector3()).length();
+                    const center = box.getCenter(new THREE.Vector3());
+                    
+                    // Center it
+                    model.position.sub(center);
+                    
+                    // Scale it heavily so it looks massive natively
+                    const desiredSize = 14; 
+                    const scaleFactor = desiredSize / size;
+                    
+                    const wrapper = new THREE.Group();
+                    wrapper.add(model);
+                    wrapper.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    
+                    scene.add(wrapper);
+                    model = wrapper; 
+                },
+                undefined,
+                function (error) {
+                    console.error(error);
+                    document.getElementById('loading-text').innerHTML = '<span style="color: #ff4444;">ERROR LOADING MODEL</span><br><span style="font-size:0.5rem; color:#888;">Ensure ak47.glb is in the same folder as index.html</span>';
+                }
+            );
+
+            const clock = new THREE.Clock();
+
+            function animate() {
+                requestAnimationFrame(animate);
+                orbit.update();
+                
+                if (model && orbit.getAzimuthalAngle() === 0 && orbit.getPolarAngle() === Math.PI/2) {
+                    const time = clock.getElapsedTime();
+                    model.rotation.y = Math.sin(time * 0.5) * 0.15;
+                    model.position.y = Math.sin(time * 1.5) * 0.1;
+                }
+                
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            window.addEventListener('resize', () => {
+                renderer.setSize(container.clientWidth, container.clientHeight);
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+            });
+        }
+        
+        window.addEventListener('load', initThreeJS);
+
+    </script>
+</body>
+</html>
